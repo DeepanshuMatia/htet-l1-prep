@@ -29,6 +29,8 @@ function renderSide(curId) {
     <b>${W(sec.en, sec.hi)}</b>
     <div class="small muted" style="margin:4px 0 8px">${sec.marks} ${W('marks', 'अंक')} · ${W('revised', 'पढ़े')} ${x.read}/${x.topics}</div>
     <div class="bar" style="margin-bottom:10px"><i style="width:${x.read * 100 / x.topics}%"></i></div>
+    <button class="side-toggle" type="button">📚 ${W('Topics', 'टॉपिक')} (${x.topics}) <span class="chev">▾</span></button>
+    <div class="side-list">
     <a class="topic ${!curId ? 'cur' : ''}" href="#"><span class="st">🏠</span>${W('Overview', 'परिचय')}</a>
     ${sec.topics.map((t, i) => {
       const s = topicStats(t);
@@ -38,7 +40,9 @@ function renderSide(curId) {
         <span class="st">${s.read ? '✅' : (i + 1) + '.'}</span>
         <span>${W(t.en, t.hi)} <span class="pill ${t.priority}">${t.priority}</span></span>
         <span class="sc">${s.attempted ? s.correct + '/' + s.total : ''}</span></a>`;
-    }).join('')}`;
+    }).join('')}
+    </div>`;
+  document.querySelector('#side .side-toggle').onclick = () => document.getElementById('side').classList.toggle('open');
 }
 
 function renderOverview() {
@@ -159,6 +163,7 @@ function renderQuiz(t) {
 }
 
 function route() {
+  document.getElementById('side').classList.remove('open');
   const id = location.hash.slice(1);
   const t = sec.topics.find(x => x.id === id);
   renderSide(t && t.id);

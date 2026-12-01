@@ -86,6 +86,36 @@ th { background: var(--brand-soft); }
 .side .st { width: 20px; flex: none; text-align: center; }
 .side .sc { margin-left: auto; font-size: 12px; color: var(--muted); flex: none; }
 @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } .side { position: static; max-height: none; } }
+.side-toggle { display: none; }
+@media (max-width: 900px) {
+  .side-toggle { display: flex; justify-content: flex-start; gap: 4px; align-items: center; width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); font-size: 15px; font-weight: 600; cursor: pointer; }
+  .side-toggle .chev { margin-left: auto; transition: transform .2s; }
+  .side .side-list { display: none; margin-top: 8px; }
+  .side.open .side-list { display: block; }
+  .side.open .side-toggle .chev { transform: rotate(180deg); }
+}
+
+/* phones: compact, non-sticky header with a swipeable section strip */
+@media (max-width: 700px) {
+  .topbar { position: static; padding: 8px 12px; gap: 8px; }
+  .topbar .logo { flex: 1; font-size: 17px; }
+  .topbar nav { order: 3; flex: 0 0 100%; flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; margin: 0 -12px; padding: 0 8px; }
+  .topbar nav::-webkit-scrollbar { display: none; }
+  .topbar nav a { white-space: nowrap; flex: none; padding: 6px 9px; }
+  .topbar nav span.hi { display: none; }
+  body.lang-hi .topbar nav span.hi { display: inline; }
+  .seg button { padding: 5px 8px; }
+  .wrap { padding: 14px 12px 40px; }
+  .card { padding: 14px; }
+  h1 { font-size: 23px; }
+  .hero { padding: 20px; }
+  .content .quizbar { top: 0; padding: 6px 10px; gap: 6px; border-radius: 0 0 10px 10px; }
+  .content .quizbar .bar { display: none; }
+  .content .quizbar b { font-size: 13px; flex: 1 0 100%; }
+  .content .quizbar .btn.sm { padding: 3px 8px; font-size: 12px; }
+  body.lang-both .content .quizbar .hi { display: none; }
+  .tabs button { padding: 8px 10px; font-size: 14px; }
+}
 
 .content { font-size: 16.5px; }
 .content ul, .content ol { padding-left: 22px; }
