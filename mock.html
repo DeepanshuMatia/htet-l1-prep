@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTET Level 1 Prep – Mock Test</title>
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/core.js"></script>
+<script src="data/cdp.js"></script><script src="data/hindi.js"></script><script src="data/english.js"></script>
+<script src="data/gs.js"></script><script src="data/math.js"></script><script src="data/evs.js"></script>
+</head>
+<body>
+<main class="wrap" id="app"></main>
+<script>
+const W = (en, hi) => `<span class="en">${en}</span><span class="hi">${hi}</span>`;
+renderTopbar('mock'); footer();
+const LIVE = 'htet_l1_mock_live';
+const app = document.getElementById('app');
+
+// question pool per blueprint bucket
+const pool = {};
+HTET.ordered().forEach(s => s.topics.forEach(t => {
+  const b = HTET.bucketOf(s, t);
+  t.questions.forEach((q, qi) => (pool[b] = pool[b] || []).push({ s: s.id, t: t.id, qi }));
+}));
+const getQ = r => HTET.get(r.s).topics.find(t => t.id === r.t).questions[r.qi];
+const bp = k => HTET.BLUEPRINT.find(b => b.key === k);
+
+function build(type, bucket) {
+  let plan;
+  if (type === 'full') plan = HTET.BLUEPRINT.map(b => [b.key, b.n]);
+  else if (type === 'half') plan = HTET.BLUEPRINT.map(b => [b.key, Math.round(b.n / 2)]);
+  else plan = [[bucket, bucket === 'quant' || bucket === 'reasoning' || bucket === 'hgk' ? 20 : 30]];
+  const items = [];
+  plan.forEach(([k, n]) => shuffle(pool[k] || []).slice(0, n).forEach(r => items.push({ ...r, b: k })));
+  const label = type === 'full' ? 'Full (150)' : type === 'half' ? 'Half (75)' : 'Sectional: ' + bp(bucket).en;
+  return { type: label, items, ans: {}, rev: {}, cur: 0, start: Date.now(), limit: items.length * 60, done: false };
+}
+const loadLive = () => { try { return JSON.parse(localStorage.getItem(LIVE)); } catch { return null; } };
+const saveLive = m => localStorage.setItem(LIVE, JSON.stringify(m));
+
+function home() {
+  const live = loadLive();
+  const avail = HTET.BLUEPRINT.map(b => `<tr><td>${W(b.en, b.hi)}</td><td>${b.n}</td><td>${(pool[b.key] || []).length}</td>
+    <td><button class="btn ghost sm" data-sec="${b.key}" ${(pool[b.key] || []).length ? '' : 'disabled'}>▶ ${W('Sectional', 'खंडवार')}</button></td></tr>`).join('');
+  app.innerHTML = `
+  <div class="card">
+    <h1>⏱️ ${W('Mock Test', 'मॉक टेस्ट')}</h1>
+    <p class="muted">${W('Questions are drawn at random from the question bank according to the real HTET Level 1 blueprint. 1 minute per question, no negative marking — so never leave a question blank.',
+      'प्रश्न असली HTET लेवल 1 ब्लूप्रिंट के अनुसार प्रश्न बैंक से यादृच्छिक चुने जाते हैं। प्रति प्रश्न 1 मिनट, कोई नकारात्मक अंकन नहीं — इसलिए कोई प्रश्न खाली न छोड़ें।')}</p>
+    ${live && !live.done ? `<div class="box key"><p class="en">You have an unfinished <b>${live.type}</b> test (${Object.keys(live.ans).length}/${live.items.length} answered).</p><p class="hi">आपका एक अधूरा टेस्ट है।</p>
+      <button class="btn sm" id="resume">▶ ${W('Resume', 'जारी रखें')}</button> <button class="btn ghost sm" id="discard">${W('Discard', 'हटाएँ')}</button></div>` : ''}
+    <div class="grid g2" style="margin:18px 0">
+      <div class="card"><h3 style="margin-top:0">🏁 ${W('Full mock', 'पूर्ण मॉक')}</h3><p>${W('150 questions · 2 h 30 min · exactly like the exam', '150 प्रश्न · 2 घंटे 30 मिनट · बिल्कुल परीक्षा जैसा')}</p><button class="btn" data-type="full">${W('Start full mock', 'पूर्ण मॉक शुरू करें')}</button></div>
+      <div class="card"><h3 style="margin-top:0">⚡ ${W('Half mock', 'आधा मॉक')}</h3><p>${W('75 questions · 75 min · same proportions', '75 प्रश्न · 75 मिनट · समान अनुपात')}</p><button class="btn" data-type="half">${W('Start half mock', 'आधा मॉक शुरू करें')}</button></div>
+    </div>
+    <h3>${W('Sectional tests & question bank size', 'खंडवार टेस्ट व प्रश्न बैंक')}</h3>
+    <div class="tablewrap"><table><tr><th>${W('Part', 'भाग')}</th><th>${W('In exam', 'परीक्षा में')}</th><th>${W('In bank', 'बैंक में')}</th><th></th></tr>${avail}</table></div>
+  </div>`;
+  const start = m => { saveLive(m); run(m); };
+  app.querySelectorAll('[data-type]').forEach(b => b.onclick = () => { if (live && !live.done && !confirm('Discard the unfinished test?')) return; start(build(b.dataset.type)); });
+  app.querySelectorAll('[data-sec]').forEach(b => b.onclick = () => { if (live && !live.done && !confirm('Discard the unfinished test?')) return; start(build('sec', b.dataset.sec)); });
+  if (live && !live.done) { document.getElementById('resume').onclick = () => run(live); document.getElementById('discard').onclick = () => { localStorage.removeItem(LIVE); home(); }; }
+}
+
+let timerId;
+function run(m) {
+  clearInterval(timerId);
+  app.innerHTML = `
+  <div class="mock-layout">
+    <div>
+      <div class="card"><div class="small muted" id="qmeta"></div><div class="q" id="qbox" style="border:0;padding:0"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">
+          <button class="btn ghost" id="prev">← ${W('Prev', 'पिछला')}</button>
+          <button class="btn ghost" id="clear">${W('Clear', 'हटाएँ')}</button>
+          <button class="btn ghost" id="mark">🔖 ${W('Mark for review', 'समीक्षा हेतु चिह्नित')}</button>
+          <button class="btn" id="next" style="margin-left:auto">${W('Save & Next', 'सहेजें व आगे')} →</button>
+        </div>
+      </div>
+    </div>
+    <aside class="card palette">
+      <div class="small muted">${W('Time left', 'शेष समय')}</div><div class="timer" id="timer"></div>
+      <div class="small" id="counts" style="margin:6px 0"></div>
+      <div class="legend"><span><i style="background:var(--ok)"></i>${W('Answered', 'उत्तरित')}</span><span><i style="background:var(--warn)"></i>${W('Review', 'समीक्षा')}</span><span><i></i>${W('Not answered', 'अनुत्तरित')}</span></div>
+      <div class="grid-n" id="pal"></div>
+      <button class="btn" id="submit" style="width:100%;margin-top:14px;justify-content:center">✔ ${W('Submit test', 'टेस्ट जमा करें')}</button>
+    </aside>
+  </div>`;
+  const pal = document.getElementById('pal');
+  pal.innerHTML = m.items.map((_, i) => `<button data-i="${i}">${i + 1}</button>`).join('');
+  pal.onclick = e => { if (e.target.dataset.i) { m.cur = +e.target.dataset.i; show(); } };
+
+  function show() {
+    const r = m.items[m.cur], q = getQ(r), b = bp(r.b);
+    document.getElementById('qmeta').innerHTML = `${W('Question', 'प्रश्न')} ${m.cur + 1}/${m.items.length} · ${W(b.en, b.hi)}`;
+    const box = document.getElementById('qbox');
+    box.innerHTML = questionHTML(q, m.cur + 1);
+    const chosen = m.ans[m.cur];
+    box.querySelectorAll('.opt').forEach(o => {
+      if (+o.dataset.i === chosen) o.classList.add('picked');
+      o.onclick = () => { m.ans[m.cur] = +o.dataset.i; saveLive(m); show(); };
+    });
+    document.getElementById('mark').classList.toggle('on', !!m.rev[m.cur]);
+    document.getElementById('prev').disabled = m.cur === 0;
+    pal.querySelectorAll('button').forEach((p, i) => { p.className = (m.ans[i] !== undefined ? 'ans' : '') + (m.rev[i] ? ' rev' : '') + (i === m.cur ? ' cur' : ''); });
+    const a = Object.keys(m.ans).length;
+    document.getElementById('counts').innerHTML = `${W('Answered', 'उत्तरित')}: <b>${a}</b> · ${W('Left', 'शेष')}: <b>${m.items.length - a}</b> · ${W('Review', 'समीक्षा')}: <b>${Object.values(m.rev).filter(Boolean).length}</b>`;
+    saveLive(m);
+  }
+  document.getElementById('prev').onclick = () => { if (m.cur > 0) { m.cur--; show(); } };
+  document.getElementById('next').onclick = () => { if (m.cur < m.items.length - 1) { m.cur++; show(); window.scrollTo(0, 0); } };
+  document.getElementById('clear').onclick = () => { delete m.ans[m.cur]; show(); };
+  document.getElementById('mark').onclick = () => { m.rev[m.cur] = !m.rev[m.cur]; show(); };
+  document.getElementById('submit').onclick = () => {
+    const left = m.items.length - Object.keys(m.ans).length;
+    if (confirm(left ? `${left} question(s) unanswered. There is no negative marking — submit anyway?` : 'Submit the test?')) finish(m);
+  };
+  const tick = () => {
+    const leftSec = Math.max(0, m.limit - Math.floor((Date.now() - m.start) / 1000));
+    const el = document.getElementById('timer'); if (!el) return clearInterval(timerId);
+    el.textContent = fmtTime(leftSec); el.classList.toggle('low', leftSec < 600);
+    if (leftSec === 0) { clearInterval(timerId); alert('Time is up! Submitting your test.'); finish(m); }
+  };
+  tick(); timerId = setInterval(tick, 1000);
+  show();
+}
+
+function finish(m) {
+  clearInterval(timerId);
+  m.done = true; m.time = Math.min(m.limit, Math.floor((Date.now() - m.start) / 1000));
+  const per = {};
+  m.items.forEach((r, i) => { const p = per[r.b] = per[r.b] || { n: 0, c: 0, a: 0 }; p.n++; if (m.ans[i] !== undefined) p.a++; if (m.ans[i] === getQ(r).a) p.c++; });
+  m.score = Object.values(per).reduce((s, p) => s + p.c, 0);
+  saveLive(m);
+  Store.addMock({ at: Date.now(), type: m.type, score: m.score, total: m.items.length, time: m.time, per });
+  results(m, per);
+}
+
+function results(m, per) {
+  const pct = Math.round(m.score * 100 / m.items.length);
+  let filter = 'wrong';
+  app.innerHTML = `
+  <div class="card">
+    <h1>📊 ${W('Result', 'परिणाम')} – ${m.type}</h1>
+    <div style="display:flex;gap:30px;flex-wrap:wrap;align-items:center">
+      <div><div class="big ${pct >= 60 ? 'pass' : 'fail'}">${m.score}/${m.items.length}</div><div>${pct}% · ${pct >= 60 ? W('Qualifying level (≥60%) ✅', 'उत्तीर्ण स्तर (≥60%) ✅') : W('Below 60% qualifying mark', '60% उत्तीर्णांक से कम')}</div></div>
+      <div class="muted">${W('Time taken', 'लिया गया समय')}: <b>${fmtTime(m.time)}</b><br>${W('Unanswered', 'अनुत्तरित')}: <b>${m.items.length - Object.keys(m.ans).length}</b></div>
+    </div>
+    <h3>${W('Section-wise analysis', 'खंडवार विश्लेषण')}</h3>
+    ${Object.entries(per).map(([k, p]) => { const b = bp(k), r = Math.round(p.c * 100 / p.n); return `
+      <div class="result-row"><div>${W(b.en, b.hi)}</div><b>${p.c}/${p.n}</b><div class="bar ${r >= 60 ? 'ok' : ''}"><i style="width:${r}%;${r < 60 ? 'background:var(--bad)' : ''}"></i></div><span>${r}%</span></div>`; }).join('')}
+    <p style="margin-top:18px"><button class="btn" id="again">↻ ${W('Back to mock tests', 'मॉक टेस्ट पर वापस')}</button> <a class="btn ghost" href="index.html">${W('Dashboard', 'डैशबोर्ड')}</a></p>
+  </div>
+  <h2>🔍 ${W('Review answers', 'उत्तरों की समीक्षा')}</h2>
+  <div class="seg noprint" id="flt"><button data-f="wrong">${W('Wrong + skipped', 'गलत + छोड़े')}</button><button data-f="all">${W('All', 'सभी')}</button></div>
+  <div id="rev"></div>`;
+  const draw = () => {
+    document.querySelectorAll('#flt button').forEach(b => b.classList.toggle('on', b.dataset.f === filter));
+    const rev = document.getElementById('rev'); rev.innerHTML = '';
+    m.items.forEach((r, i) => {
+      const q = getQ(r), ch = m.ans[i];
+      if (filter === 'wrong' && ch === q.a) return;
+      const el = document.createElement('div'); el.className = 'q';
+      const sec = HTET.get(r.s), t = sec.topics.find(x => x.id === r.t);
+      el.innerHTML = `<div class="small muted">${W(t.en, t.hi)} · <a href="section.html?s=${r.s}#${r.t}">${W('revise topic', 'टॉपिक पढ़ें')} →</a></div>` + questionHTML(q, i + 1);
+      markOptions(el, q, ch);
+      el.insertAdjacentHTML('beforeend', ch === undefined ? `<div class="explain"><b class="bad">${W('Not answered', 'उत्तर नहीं दिया')} · ${W('Answer', 'उत्तर')}: ${LETTERS[q.a]}</b><div>${bi(q.e, q.eh)}</div></div>` : explainHTML(q, ch));
+      rev.append(el);
+    });
+    if (!rev.children.length) rev.innerHTML = `<p>🎉 ${W('Nothing to review — all correct!', 'समीक्षा हेतु कुछ नहीं — सभी सही!')}</p>`;
+  };
+  document.querySelectorAll('#flt button').forEach(b => b.onclick = () => { filter = b.dataset.f; draw(); });
+  document.getElementById('again').onclick = () => { localStorage.removeItem(LIVE); home(); };
+  draw(); window.scrollTo(0, 0);
+}
+
+home();
+</script>
+</body>
+</html>

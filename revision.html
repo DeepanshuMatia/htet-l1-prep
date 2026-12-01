@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTET Level 1 Prep – Revision Sheet</title>
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/core.js"></script>
+<script src="data/cdp.js"></script><script src="data/hindi.js"></script><script src="data/english.js"></script>
+<script src="data/gs.js"></script><script src="data/math.js"></script><script src="data/evs.js"></script>
+</head>
+<body>
+<main class="wrap" id="app"></main>
+<script>
+const W = (en, hi) => `<span class="en">${en}</span><span class="hi">${hi}</span>`;
+renderTopbar('rev'); footer();
+const secs = HTET.ordered();
+document.getElementById('app').innerHTML = `
+  <div class="card noprint" style="margin-bottom:18px">
+    <h1>📄 ${W('Last-week Revision Sheet', 'अंतिम सप्ताह रिवीज़न शीट')}</h1>
+    <p class="muted">${W('The most testable facts from every section on one page. Use the language toggle (EN / EN+हि / हि) before printing.', 'हर खंड के सबसे महत्वपूर्ण तथ्य एक जगह। प्रिंट करने से पहले भाषा चुनें।')}</p>
+    <p>${secs.map(s => `<a class="btn ghost sm" href="#${s.id}">${s.icon} ${W(s.en, s.hi)}</a>`).join(' ')}</p>
+    <button class="btn" onclick="print()">🖨️ ${W('Print / Save as PDF', 'प्रिंट / PDF सहेजें')}</button>
+  </div>
+  ${secs.map(s => `<section class="card content rev-sec" id="${s.id}" style="margin-bottom:18px">
+    <h2 style="margin-top:0">${s.icon} ${W(s.en, s.hi)} <span class="muted small">· ${s.marks} ${W('marks', 'अंक')}</span></h2>
+    ${s.revision}
+  </section>`).join('')}`;
+document.querySelectorAll('.content table').forEach(tb => { const w = document.createElement('div'); w.className = 'tablewrap'; tb.replaceWith(w); w.append(tb); });
+if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
+</script>
+</body>
+</html>

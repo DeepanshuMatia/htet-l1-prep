@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTET Level 1 Prep – Section</title>
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/core.js"></script>
+<script src="data/cdp.js"></script><script src="data/hindi.js"></script><script src="data/english.js"></script>
+<script src="data/gs.js"></script><script src="data/math.js"></script><script src="data/evs.js"></script>
+</head>
+<body>
+<main class="wrap layout">
+  <aside class="card side" id="side"></aside>
+  <div id="main"></div>
+</main>
+<script>
+const W = (en, hi) => `<span class="en">${en}</span><span class="hi">${hi}</span>`;
+const sec = HTET.get(qs('s')) || HTET.ordered()[0];
+document.title = `HTET L1 – ${sec.en}`;
+renderTopbar(sec.id); footer();
+let tab = 'learn', mode = 'all';
+
+function renderSide(curId) {
+  const groupNames = { quant: W('Quantitative Aptitude', 'गणितीय अभियोग्यता'), reasoning: W('Reasoning', 'तर्कशक्ति'), hgk: W('Haryana GK', 'हरियाणा GK') };
+  let lastGroup = null;
+  const x = sectionStats(sec);
+  document.getElementById('side').innerHTML = `
+    <div style="font-size:26px">${sec.icon}</div>
+    <b>${W(sec.en, sec.hi)}</b>
+    <div class="small muted" style="margin:4px 0 8px">${sec.marks} ${W('marks', 'अंक')} · ${W('revised', 'पढ़े')} ${x.read}/${x.topics}</div>
+    <div class="bar" style="margin-bottom:10px"><i style="width:${x.read * 100 / x.topics}%"></i></div>
+    <a class="topic ${!curId ? 'cur' : ''}" href="#"><span class="st">🏠</span>${W('Overview', 'परिचय')}</a>
+    ${sec.topics.map((t, i) => {
+      const s = topicStats(t);
+      const head = t.group && t.group !== lastGroup ? `<div class="small muted" style="margin:12px 10px 2px;font-weight:700;text-transform:uppercase">${groupNames[t.group] || t.group}</div>` : '';
+      lastGroup = t.group;
+      return `${head}<a class="topic ${t.id === curId ? 'cur' : ''}" href="#${t.id}">
+        <span class="st">${s.read ? '✅' : (i + 1) + '.'}</span>
+        <span>${W(t.en, t.hi)} <span class="pill ${t.priority}">${t.priority}</span></span>
+        <span class="sc">${s.attempted ? s.correct + '/' + s.total : ''}</span></a>`;
+    }).join('')}`;
+}
+
+function renderOverview() {
+  document.getElementById('main').innerHTML = `
+  <div class="card content">
+    <h1>${sec.icon} ${W(sec.en, sec.hi)}</h1>
+    ${sec.intro || ''}
+    <h3>${W('Topics', 'टॉपिक')}</h3>
+    <div class="tablewrap"><table><tr><th>#</th><th>${W('Topic', 'टॉपिक')}</th><th>${W('Priority', 'प्राथमिकता')}</th><th>${W('Status', 'स्थिति')}</th><th>${W('Score', 'स्कोर')}</th></tr>
+    ${sec.topics.map((t, i) => { const s = topicStats(t); return `<tr><td>${i + 1}</td><td><a href="#${t.id}">${W(t.en, t.hi)}</a></td><td><span class="pill ${t.priority}">${t.priority}</span></td><td>${s.read ? '✅' : '–'}</td><td>${s.attempted ? `${s.correct}/${s.attempted} (${W('of', 'कुल')} ${s.total})` : '–'}</td></tr>`; }).join('')}
+    </table></div>
+    <p><a class="btn" href="#${sec.topics[0].id}">▶ ${W('Start first topic', 'पहला टॉपिक शुरू करें')}</a>
+       <a class="btn ghost" href="revision.html#${sec.id}">📄 ${W('Section cheat-sheet', 'खंड सार-पत्र')}</a></p>
+  </div>`;
+}
+
+function renderTopic(t) {
+  const idx = sec.topics.indexOf(t);
+  const prev = sec.topics[idx - 1], next = sec.topics[idx + 1];
+  const st = Store.topic(t.id);
+  document.getElementById('main').innerHTML = `
+  <div class="card content">
+    <div class="topic-head">
+      <div>
+        <div class="small muted">${W(sec.en, sec.hi)} · ${W('Topic', 'टॉपिक')} ${idx + 1}/${sec.topics.length}</div>
+        <h1>${W(t.en, t.hi)} <span class="pill ${t.priority}">${t.priority}</span></h1>
+      </div>
+      <button class="btn ${st.read ? 'ghost' : ''} sm" id="readBtn">${st.read ? '✅ ' + W('Revised', 'पढ़ लिया') : W('Mark as revised', 'पढ़ा हुआ चिह्नित करें')}</button>
+    </div>
+    <div class="tabs">
+      <button data-t="learn" class="${tab === 'learn' ? 'on' : ''}">📖 ${W('Learn', 'पढ़ें')}</button>
+      <button data-t="practice" class="${tab === 'practice' ? 'on' : ''}">✍️ ${W('Practice', 'अभ्यास')} (${t.questions.length})</button>
+    </div>
+    <div id="pane"></div>
+    <div style="display:flex;justify-content:space-between;margin-top:26px;gap:10px;flex-wrap:wrap">
+      ${prev ? `<a class="btn ghost" href="#${prev.id}">← ${W(prev.en, prev.hi)}</a>` : '<span></span>'}
+      ${next ? `<a class="btn ghost" href="#${next.id}">${W(next.en, next.hi)} →</a>` : `<a class="btn ghost" href="mock.html">⏱️ ${W('Mock test', 'मॉक टेस्ट')} →</a>`}
+    </div>
+  </div>`;
+  document.getElementById('readBtn').onclick = () => { const s = Store.topic(t.id); s.read = !s.read; Store.setTopic(t.id, s); route(); };
+  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { tab = b.dataset.t; mode = 'all'; renderTopic(t); });
+  if (tab === 'learn') renderLearn(t); else renderQuiz(t);
+}
+
+function renderLearn(t) {
+  const pane = document.getElementById('pane');
+  pane.innerHTML = t.html + `
+    <div class="box key noprint" style="margin-top:24px">
+      <p class="en">Done reading? Mark it as revised, then test yourself in the <b>Practice</b> tab.</p>
+      <p class="hi">पढ़ लिया? इसे पढ़ा हुआ चिह्नित करें और <b>अभ्यास</b> टैब में स्वयं को परखें।</p>
+      <button class="btn sm" id="goPractice">✍️ ${W('Practise now', 'अभी अभ्यास करें')}</button>
+    </div>`;
+  pane.querySelectorAll('table').forEach(tb => { if (!tb.parentElement.classList.contains('tablewrap')) { const w = document.createElement('div'); w.className = 'tablewrap'; tb.replaceWith(w); w.append(tb); } });
+  document.getElementById('goPractice').onclick = () => {
+    const s = Store.topic(t.id); if (!s.read) { s.read = true; Store.setTopic(t.id, s); renderSide(t.id); }
+    tab = 'practice'; renderTopic(t); window.scrollTo(0, 0);
+  };
+}
+
+function renderQuiz(t) {
+  const pane = document.getElementById('pane');
+  const st = getTopicState(t);
+  st.answers = st.answers || {};
+  let order = t.questions.map((_, i) => i);
+  if (mode === 'wrong') order = order.filter(i => st.answers[i] !== undefined && st.answers[i] !== t.questions[i].a);
+  if (mode === 'shuffle') order = shuffle(order);
+
+  pane.innerHTML = `
+    <div class="quizbar">
+      <b id="scoreTxt"></b>
+      <div class="bar ok"><i id="scoreBar"></i></div>
+      <button class="btn ghost sm" data-m="shuffle">🔀 ${W('Shuffle', 'मिलाएँ')}</button>
+      <button class="btn ghost sm" data-m="wrong">↺ ${W('Retry wrong', 'गलत दोबारा')}</button>
+      <button class="btn ghost sm" data-m="reset">🗑️ ${W('Reset', 'रीसेट')}</button>
+    </div>
+    ${mode === 'wrong' ? `<p class="muted">${order.length ? W('Showing only questions you got wrong — answers cleared so you can retry.', 'केवल गलत प्रश्न दिखाए जा रहे हैं — दोबारा प्रयास करें।') : W('No wrong answers to retry. 🎉', 'दोबारा करने के लिए कोई गलत उत्तर नहीं। 🎉')}</p>` : ''}
+    <div id="qlist"></div>`;
+
+  if (mode === 'wrong') order.forEach(i => delete st.answers[i]);
+  const list = document.getElementById('qlist');
+  order.forEach((qi, n) => {
+    const q = t.questions[qi];
+    const el = document.createElement('div');
+    el.className = 'q';
+    el.innerHTML = questionHTML(q, n + 1);
+    list.append(el);
+    const show = chosen => { markOptions(el, q, chosen); el.insertAdjacentHTML('beforeend', explainHTML(q, chosen)); };
+    if (st.answers[qi] !== undefined) show(st.answers[qi]);
+    el.querySelectorAll('.opt').forEach(b => b.onclick = () => {
+      const chosen = +b.dataset.i;
+      st.answers[qi] = chosen;
+      save(); show(chosen); updateScore();
+    });
+  });
+
+  function save() {
+    const answered = Object.keys(st.answers).length;
+    if (answered === t.questions.length) {
+      const c = Object.keys(st.answers).filter(i => st.answers[i] === t.questions[i].a).length;
+      st.best = Math.max(st.best || 0, c);
+    }
+    putTopicState(t, st); renderSide(t.id);
+  }
+  function updateScore() {
+    const ids = Object.keys(st.answers);
+    const c = ids.filter(i => st.answers[i] === t.questions[i].a).length;
+    document.getElementById('scoreTxt').innerHTML = `${c}/${ids.length} ${W('correct', 'सही')} · ${ids.length}/${t.questions.length} ${W('done', 'हल')}${st.best != null ? ` · ${W('best', 'सर्वश्रेष्ठ')} ${st.best}` : ''}`;
+    document.getElementById('scoreBar').style.width = (ids.length ? c * 100 / t.questions.length : 0) + '%';
+  }
+  updateScore();
+  if (mode === 'wrong') putTopicState(t, st);
+  pane.querySelectorAll('.quizbar [data-m]').forEach(b => b.onclick = () => {
+    const m = b.dataset.m;
+    if (m === 'reset') { if (!confirm('Clear your answers for this topic?')) return; st.answers = {}; putTopicState(t, st); mode = 'all'; }
+    else mode = m;
+    renderSide(t.id); renderQuiz(t);
+  });
+}
+
+function route() {
+  const id = location.hash.slice(1);
+  const t = sec.topics.find(x => x.id === id);
+  renderSide(t && t.id);
+  if (t) renderTopic(t); else renderOverview();
+}
+window.addEventListener('hashchange', () => { tab = 'learn'; mode = 'all'; route(); window.scrollTo(0, 0); });
+route();
+</script>
+</body>
+</html>

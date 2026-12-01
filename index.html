@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTET Level 1 Prep – Dashboard</title>
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/core.js"></script>
+<script src="data/cdp.js"></script><script src="data/hindi.js"></script><script src="data/english.js"></script>
+<script src="data/gs.js"></script><script src="data/math.js"></script><script src="data/evs.js"></script>
+</head>
+<body>
+<main class="wrap"></main>
+<script>
+const secs = HTET.ordered();
+let tot = { topics: 0, read: 0, attempted: 0, correct: 0, total: 0 };
+secs.forEach(s => { const x = sectionStats(s); for (const k in tot) tot[k] += x[k]; });
+const acc = tot.attempted ? Math.round(tot.correct * 100 / tot.attempted) : 0;
+const mocks = Store.mocks();
+const lastMock = mocks[mocks.length - 1];
+
+const weak = [];
+secs.forEach(s => s.topics.forEach(t => { const x = topicStats(t); if (x.attempted >= 5 && x.correct / x.attempted < 0.6) weak.push({ s, t, p: Math.round(x.correct * 100 / x.attempted) }); }));
+weak.sort((a, b) => a.p - b.p);
+
+const W = (en, hi) => `<span class="en">${en}</span><span class="hi">${hi}</span>`;
+document.querySelector('main').innerHTML = `
+<section class="hero">
+  <div>
+    <h1>${W('HTET Level 1 (PRT) – Refresher & Practice', 'HTET लेवल 1 (PRT) – पुनरावृत्ति एवं अभ्यास')}</h1>
+    <p>${W('Built for someone who learnt this before and needs to get back in shape fast: short refreshers, memory tricks, exam traps, and lots of HTET-style MCQs with explanations.',
+           'उनके लिए जिन्होंने यह पहले पढ़ा है और जल्दी तैयारी में लौटना चाहते हैं: संक्षिप्त पुनरावृत्ति, याद रखने की ट्रिक्स, परीक्षा के जाल और व्याख्या सहित ढेर सारे HTET-शैली के प्रश्न।')}</p>
+    <p style="display:flex;gap:10px;flex-wrap:wrap">
+      <a class="btn" style="background:#fff;color:#4f46e5" href="section.html?s=cdp">▶ ${W('Start / Continue', 'शुरू करें')}</a>
+      <a class="btn ghost" style="color:#fff;border-color:#fff" href="mock.html">⏱️ ${W('Take a mock test', 'मॉक टेस्ट दें')}</a>
+    </p>
+  </div>
+  <div class="stats">
+    <div class="stat"><b>${tot.read}/${tot.topics}</b>${W('topics revised', 'टॉपिक पढ़े')}</div>
+    <div class="stat"><b>${tot.attempted}/${tot.total}</b>${W('questions practised', 'प्रश्न हल किए')}</div>
+    <div class="stat"><b>${tot.attempted ? acc + '%' : '–'}</b>${W('practice accuracy', 'अभ्यास सटीकता')}</div>
+    <div class="stat"><b>${lastMock ? lastMock.score + '/' + lastMock.total : '–'}</b>${W('last mock score', 'पिछला मॉक स्कोर')}</div>
+  </div>
+</section>
+
+<h2>📚 ${W('Sections', 'खंड')}</h2>
+<div class="grid g3">
+${secs.map(s => { const x = sectionStats(s); const pct = Math.round(x.read * 100 / x.topics); return `
+  <a class="card sec-card" href="section.html?s=${s.id}" style="color:inherit;text-decoration:none">
+    <div class="ic">${s.icon}</div>
+    <h3>${W(s.en, s.hi)}</h3>
+    <div class="meta"><span>${s.marks} ${W('marks', 'अंक')}</span><span>${s.topics.length} ${W('topics', 'टॉपिक')} · ${x.total} Qs</span></div>
+    <div class="bar"><i style="width:${pct}%"></i></div>
+    <div class="meta"><span>${W('Revised', 'पढ़े')}: ${x.read}/${x.topics}</span><span>${W('Accuracy', 'सटीकता')}: ${x.acc === null ? '–' : x.acc + '%'}</span></div>
+  </a>`; }).join('')}
+</div>
+${secs.length < 6 ? `<p class="muted small">⚠️ Some section data files are missing (${6 - secs.length}).</p>` : ''}
+
+<div class="grid g2" style="margin-top:24px">
+  <div class="card">
+    <h3 style="margin-top:0">🎯 ${W('Weak areas (accuracy &lt; 60%)', 'कमज़ोर टॉपिक (सटीकता 60% से कम)')}</h3>
+    ${weak.length ? `<ul>${weak.slice(0, 8).map(w => `<li><a href="section.html?s=${w.s.id}#${w.t.id}">${W(w.t.en, w.t.hi)}</a> – <b class="fail">${w.p}%</b></li>`).join('')}</ul>`
+      : `<p class="muted">${W('Practise at least 5 questions in a topic and the weak ones will show up here.', 'किसी टॉपिक में कम से कम 5 प्रश्न हल करें, कमज़ोर टॉपिक यहाँ दिखेंगे।')}</p>`}
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">📋 ${W('Exam pattern', 'परीक्षा पैटर्न')}</h3>
+    <table><tr><th>${W('Part', 'भाग')}</th><th>Qs</th></tr>
+    ${HTET.BLUEPRINT.map(b => `<tr><td>${W(b.en, b.hi)}</td><td>${b.n}</td></tr>`).join('')}
+    <tr><th>${W('Total · 2½ hours · no negative marking', 'कुल · 2½ घंटे · कोई नकारात्मक अंकन नहीं')}</th><th>150</th></tr></table>
+    <p class="small muted">${W('Qualifying: 60% (90/150) for General; 55% for SC & PH candidates of Haryana. Check the current notification.',
+      'उत्तीर्णांक: सामान्य 60% (90/150); हरियाणा के SC व दिव्यांग 55%। नवीनतम अधिसूचना अवश्य देखें।')}</p>
+  </div>
+</div>
+
+<h2>🗓️ ${W('8-week study roadmap (≈ 1.5–2 hrs/day)', '8-सप्ताह अध्ययन योजना (≈ 1.5–2 घंटे/दिन)')}</h2>
+<div class="card tablewrap">
+<table class="roadmap">
+<tr><th>${W('Week', 'सप्ताह')}</th><th>${W('Focus', 'फोकस')}</th><th>${W('Daily habit', 'दैनिक आदत')}</th></tr>
+<tr><td>1</td><td>${W('CDP: development, heredity, socialisation, Piaget, Vygotsky, Kohlberg/Erikson', 'बाल विकास: विकास, वंशानुक्रम, समाजीकरण, पियाजे, वायगोत्स्की, कोहलबर्ग/एरिक्सन')}</td><td rowspan="7">${W('Read 1 topic → do its quiz the same day → redo wrong ones next morning. 10 Haryana GK + 10 reasoning Qs daily.', 'एक टॉपिक पढ़ें → उसी दिन क्विज़ करें → गलत प्रश्न अगली सुबह दोबारा करें। रोज़ 10 हरियाणा GK + 10 तर्कशक्ति प्रश्न।')}</td></tr>
+<tr><td>2</td><td>${W('CDP: learning theories, intelligence, inclusive education, learning & pedagogy, assessment', 'बाल विकास: अधिगम सिद्धांत, बुद्धि, समावेशी शिक्षा, अधिगम व शिक्षाशास्त्र, आकलन')}</td></tr>
+<tr><td>3</td><td>${W('Maths content: numbers, operations, fractions/decimals, geometry, measurement', 'गणित विषय-वस्तु: संख्या, संक्रियाएँ, भिन्न/दशमलव, ज्यामिति, मापन')}</td></tr>
+<tr><td>4</td><td>${W('Maths: mensuration, data handling + maths pedagogy; GS Quant', 'गणित: क्षेत्रमिति, आँकड़े + गणित शिक्षाशास्त्र; GS गणितीय अभियोग्यता')}</td></tr>
+<tr><td>5</td><td>${W('EVS content: family, food, water, shelter, travel, body & health, environment', 'EVS विषय-वस्तु: परिवार, भोजन, पानी, आवास, यात्रा, शरीर व स्वास्थ्य, पर्यावरण')}</td></tr>
+<tr><td>6</td><td>${W('EVS pedagogy (very high yield) + Hindi grammar & pedagogy', 'EVS शिक्षाशास्त्र (बहुत महत्वपूर्ण) + हिंदी व्याकरण व शिक्षाशास्त्र')}</td></tr>
+<tr><td>7</td><td>${W('English grammar & pedagogy; GS Reasoning; Haryana GK full pass', 'अंग्रेज़ी व्याकरण व शिक्षाशास्त्र; तर्कशक्ति; हरियाणा GK पूरा')}</td></tr>
+<tr><td>8</td><td colspan="2">${W('3 full mock tests (every other day) → review every wrong answer → Revision sheet → re-read weak-area topics', '3 पूर्ण मॉक टेस्ट (एक दिन छोड़कर) → हर गलत उत्तर की समीक्षा → रिवीज़न शीट → कमज़ोर टॉपिक दोबारा')}</td></tr>
+</table>
+<div class="box tip">
+  <p class="en">Pedagogy questions are about a third of the paper (CDP + language, maths and EVS pedagogy). When unsure, pick the <b>child-centred, activity-based, constructivist, inclusive</b> option. Avoid options that involve rote learning, punishment, labelling, or comparing children.</p>
+  <p class="hi">शिक्षाशास्त्र के प्रश्न पेपर का लगभग एक-तिहाई होते हैं (बाल विकास + भाषा, गणित व EVS शिक्षाशास्त्र)। दुविधा हो तो <b>बाल-केंद्रित, गतिविधि-आधारित, रचनावादी, समावेशी</b> विकल्प चुनें। रटने, दंड, लेबल लगाने या बच्चों की तुलना वाले विकल्पों से बचें।</p>
+</div>
+</div>
+
+${mocks.length ? `<h2>⏱️ ${W('Mock test history', 'मॉक टेस्ट इतिहास')}</h2>
+<div class="card tablewrap"><table><tr><th>${W('Date', 'तिथि')}</th><th>${W('Type', 'प्रकार')}</th><th>${W('Score', 'स्कोर')}</th><th>%</th><th>${W('Time', 'समय')}</th></tr>
+${mocks.slice().reverse().map(m => `<tr><td>${new Date(m.at).toLocaleString()}</td><td>${m.type}</td><td>${m.score}/${m.total}</td><td class="${m.score / m.total >= .6 ? 'pass' : 'fail'}">${Math.round(m.score * 100 / m.total)}%</td><td>${fmtTime(m.time)}</td></tr>`).join('')}
+</table></div>` : ''}
+
+<p class="noprint" style="margin-top:30px"><button class="btn ghost sm" id="reset">🗑️ ${W('Reset all progress', 'सारी प्रगति मिटाएँ')}</button></p>
+`;
+document.getElementById('reset').onclick = () => { if (confirm('Reset ALL progress, quiz answers and mock history?')) { const p = Store.load().prefs; Store.save({ prefs: p }); location.reload(); } };
+renderTopbar('home'); footer();
+</script>
+</body>
+</html>
